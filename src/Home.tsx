@@ -7,7 +7,9 @@ import { Aperture, Arrow, Plus } from './ui'
 export function Home({ onTickets }: { onTickets: () => void }) {
   return (
     <>
-      <Hero onTickets={onTickets} />
+      <div className="hero-scroll">
+        <div className="hero-pin"><Hero onTickets={onTickets} /></div>
+      </div>
       <section className="home-intro home-gutter" aria-labelledby="intro-title">
         <p className="eyebrow intro-index">A museum for the curious<br />Amsterdam, Netherlands</p>
         <h2 id="intro-title" className="display intro-title" data-reveal>There is more<br /> <em>to see.</em></h2>
@@ -106,28 +108,48 @@ function Hero({ onTickets }: { onTickets: () => void }) {
       </div>
       <div className="hero-stage">
         <div className="hero-ink hero-ink--top" aria-hidden="true">
-          <span className="hero-mask hero-mask--art"><span className="hero-letter">ART</span></span>
+          <div className="hero-plane" data-hero-pointer="5">
+            <span className="hero-mask hero-mask--art"><span className="hero-letter">ART</span></span>
+          </div>
         </div>
         <figure className="hero-portrait">
-          <ArtImage art={heroPortrait} sizes="(max-width: 640px) calc(62vw - 21px), (max-width: 959px) 44vw, min(43vw, 89svh, 960px)" priority />
+          <div data-hero-pointer="11">
+            <div className="hero-portrait-mask">
+              <ArtImage art={heroPortrait} sizes="(max-width: 640px) calc(62vw - 21px), (max-width: 959px) 44vw, min(43vw, 89svh, 960px)" priority />
+            </div>
+          </div>
         </figure>
         <div className="hero-ink hero-ink--front" aria-hidden="true">
-          <span className="hero-mask hero-mask--the"><span className="hero-letter">THE</span></span>
-          <div className="hero-phrase">
-            <span className="hero-script"><span>o</span><span>f</span></span>
-            <span className="hero-mask hero-mask--looking"><span className="hero-letter">LOOKING</span></span>
+          <div className="hero-plane hero-the-scroll">
+            <div className="hero-plane" data-hero-pointer="4">
+              <span className="hero-mask hero-mask--the"><span className="hero-letter">THE</span></span>
+            </div>
+          </div>
+          <div className="hero-plane hero-looking-scroll">
+            <div className="hero-plane" data-hero-pointer="6">
+              <div className="hero-phrase">
+                <span className="hero-script"><span>o</span><span>f</span></span>
+                <span className="hero-mask hero-mask--looking"><span className="hero-letter">LOOKING</span></span>
+              </div>
+            </div>
           </div>
         </div>
         <div className="hero-aside">
-          <Aperture />
-          <p>A single look can hold an entire room. Step into an exhibition about the painted gaze and the art of paying attention.</p>
-          <div className="hero-hours eyebrow"><span>Open daily</span><span>10:00 — 18:00</span></div>
+          <div data-hero-pointer="2">
+            <Aperture />
+            <p>A single look can hold an entire room. Step into an exhibition about the painted gaze and the art of paying attention.</p>
+            <div className="hero-hours eyebrow"><span>Open daily</span><span>10:00 — 18:00</span></div>
+          </div>
         </div>
         <div className="hero-ticket-wrap">
-          <button type="button" className="hero-ticket" onClick={onTickets}>
-            <span className="ticket-label eyebrow">Get tickets <Arrow diagonal /></span>
-            <span className="ticket-picture"><img src="/art/ticket.webp" alt="" width="180" height="196" decoding="async" fetchPriority="low" /></span>
-          </button>
+          <div className="hero-ticket-reveal">
+            <button type="button" className="hero-ticket" onClick={onTickets}>
+              <span className="ticket-label eyebrow">Get tickets <Arrow diagonal /></span>
+              <span className="ticket-picture">
+                <span className="ticket-image-mask"><img src="/art/ticket.webp" alt="" width="180" height="196" decoding="async" fetchPriority="low" /></span>
+              </span>
+            </button>
+          </div>
         </div>
         <h1 className="sr-only" id="hero-title">The Art of Looking</h1>
       </div>

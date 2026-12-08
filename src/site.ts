@@ -1,4 +1,4 @@
-import { exhibitions } from './content'
+import { exhibitions } from './content.ts'
 
 export const navigation = [
   { path: '/exhibitions', label: 'Exhibitions' },
@@ -11,9 +11,10 @@ export const navigation = [
 export const pagePaths = ['/', ...navigation.map(({ path }) => path), ...exhibitions.map(({ slug }) => `/exhibitions/${slug}`)]
 
 export function getPageTitle(pathname: string) {
-  const path = pathname.replace(/\/$/, '')
+  const path = pathname.replace(/\/$/, '') || '/'
   const exhibition = exhibitions.find(({ slug }) => path === `/exhibitions/${slug}`)
   const destination = navigation.find((route) => path === route.path)
   const label = exhibition?.title ?? destination?.label
-  return label ? `${label} — FORMA` : 'FORMA — Museum of Modern Art'
+  if (label) return `${label} — FORMA`
+  return path === '/' ? 'FORMA — Museum of Modern Art' : 'Page not found — FORMA'
 }

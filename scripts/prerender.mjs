@@ -19,8 +19,9 @@ await build({
 const { render, pagePaths, getPageTitle } = await import(pathToFileURL(resolve(renderOutput, 'prerender.mjs')))
 const template = await readFile(resolve(output, 'index.html'), 'utf8')
 
-await Promise.all(pagePaths.map(async (path) => {
-  const file = resolve(output, `.${path}`, 'index.html')
+const notFoundPath = '/404.html'
+await Promise.all([...pagePaths, notFoundPath].map(async (path) => {
+  const file = path === notFoundPath ? resolve(output, '404.html') : resolve(output, `.${path}`, 'index.html')
   await mkdir(dirname(file), { recursive: true })
 
   // React's image preload hints belong in the head so the browser can find them before hydration.

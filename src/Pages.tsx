@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArtImage } from './ArtImage';
 import { admissions, artwork, collection, events, exhibitions, museum } from './content';
 import type { Artwork } from './content';
+import { emailLimit, formTrapField, useMuseumForm } from './museumForms';
 import './pages.css';
 
 function Arrow({ direction = 'right' }: { direction?: 'right' | 'left' | 'diagonal' }) {
@@ -221,8 +222,8 @@ export function Visit({ onTickets }: { onTickets: () => void }) {
         <div data-reveal>
           <h2 className="eyebrow">Admission</h2>
           <dl className="visit-prices">{admissions.map(({ name, price }) => <div key={name}><dt>{name}</dt><dd>{price ? `€${price}` : 'Free'}</dd></div>)}</dl>
-          <button type="button" className="visit-ticket" onClick={onTickets}>Preview tickets <Arrow /></button>
-          <p className="visit-demo">FORMA is a fictional museum. Ticket selection is a preview.</p>
+          <button type="button" className="visit-ticket" onClick={onTickets}>Request tickets <Arrow /></button>
+          <p className="visit-demo">Ticket requests are subject to confirmation.</p>
         </div>
         <div data-reveal>
           <h2 className="eyebrow">Directions</h2><address>{museum.address}<br />{museum.postcode}</address>
@@ -252,27 +253,36 @@ export function Visit({ onTickets }: { onTickets: () => void }) {
 }
 
 export function Contact() {
-  const [preview, setPreview] = useState(false);
+  const enquiry = useMuseumForm();
 
-  function previewEnquiry(event: FormEvent<HTMLFormElement>) {
+  async function sendEnquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPreview(true);
+    const form = event.currentTarget;
+    const details = new FormData(form);
+    const saved = await enquiry.submit('forma_send_enquiry', {
+      p_name: String(details.get('name')).trim(),
+      p_email: String(details.get('email')).trim().toLowerCase(),
+      p_topic: String(details.get('topic')),
+      p_message: String(details.get('message')).trim(),
+    }, details, 'Your enquiry has been received.');
+    if (saved) form.reset();
   }
 
   return (
     <div className="inner-page contact-page">
       <h1 className="page-wrap service-title display">Contact.</h1>
       <div className="page-wrap contact-spread">
-        <form className="contact-form" onSubmit={previewEnquiry} onChange={() => setPreview(false)} aria-describedby="contact-demo">
-          <p id="contact-demo">This demonstration keeps your enquiry on this page.</p>
-          <label>Enquiry topic<select name="topic" defaultValue="general"><option value="general">General enquiry</option><option value="access">Access and visiting</option><option value="learning">School and group visits</option><option value="press">Press and images</option></select></label>
+        <form className="contact-form" method="post" onSubmit={sendEnquiry} onChange={enquiry.clearMessage} aria-busy={enquiry.pending}>
+          <input hidden tabIndex={-1} autoComplete="off" name={formTrapField} />
+          <label>Enquiry topic<select name="topic" defaultValue="general" disabled={!enquiry.ready || enquiry.pending}><option value="general">General enquiry</option><option value="access">Access and visiting</option><option value="learning">School and group visits</option><option value="press">Press and images</option></select></label>
           <div className="contact-form__identity">
-            <label>Name<input required name="name" autoComplete="name" /></label>
-            <label>Email<input required name="email" type="email" autoComplete="email" /></label>
+            <label>Name<input required name="name" autoComplete="name" maxLength={120} disabled={!enquiry.ready || enquiry.pending} /></label>
+            <label>Email<input required name="email" type="email" autoComplete="email" maxLength={emailLimit} disabled={!enquiry.ready || enquiry.pending} /></label>
           </div>
-          <label>Message<textarea required name="message" rows={5} /></label>
-          <button className="text-link page-link" type="submit">Check enquiry <Arrow /></button>
-          <p className="contact-form__status" role="status">{preview ? 'Your enquiry is ready. This form is a demonstration, so the message stays here.' : ''}</p>
+          <label>Message<textarea required name="message" rows={5} maxLength={4000} disabled={!enquiry.ready || enquiry.pending} /></label>
+          <button className="text-link page-link" type="submit" disabled={!enquiry.ready || enquiry.pending}>{enquiry.pending ? 'Sending enquiry…' : 'Send enquiry'} <Arrow /></button>
+          <p className="contact-form__status" role="status">{enquiry.message}</p>
+          <noscript>Enable JavaScript to send an enquiry.</noscript>
         </form>
         <aside data-reveal>
           <h2>General enquiries</h2><p>{museum.email}</p>

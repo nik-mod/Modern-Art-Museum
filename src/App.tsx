@@ -7,6 +7,7 @@ import { Arrow, Plus, Wordmark } from './ui'
 import { getPageTitle, navigation } from './site'
 import { SiteHeader } from './SiteHeader'
 import { useMotion } from './useMotion'
+import { emailLimit, formTrapField, useMuseumForm } from './museumForms'
 
 type Panel = 'menu' | 'tickets'
 
@@ -130,36 +131,50 @@ function Modal({ id, className, label, open, onClose, children }: { id: string; 
 function TicketForm() {
   const [quantity, setQuantity] = useState(1)
   const [category, setCategory] = useState(admissions[0].name)
-  const [summary, setSummary] = useState('')
-  const minimumDate = new Date().toLocaleDateString('sv-SE')
+  const request = useMuseumForm()
+  const minimumDate = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })
   const price = admissions.find((ticket) => ticket.name === category)?.price ?? 0
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const date = new FormData(event.currentTarget).get('date') as string
-    const formatted = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${date}T12:00:00`))
-    setSummary(`${quantity} ${category.toLowerCase()} ${quantity === 1 ? 'ticket' : 'tickets'} for ${formatted}. Preview total €${quantity * price}.`)
+    const details = new FormData(event.currentTarget)
+    void request.submit('forma_request_tickets', {
+      p_visit_date: String(details.get('date')),
+      p_email: String(details.get('email')).trim().toLowerCase(),
+      p_admission: category,
+      p_quantity: quantity,
+    }, details, 'Your ticket request has been received. Your visit is pending confirmation.')
   }
 
   return (
     <div className="ticket-dialog-inner">
       <h2 className="display">Museum<br /><em>admission.</em></h2>
-      <p>Preview a visit to Forma. This demo does not issue tickets or accept payment.</p>
-      <form onSubmit={submit} onChange={() => setSummary('')}>
-        <label>Visit date<input type="date" min={minimumDate} name="date" required /></label>
+      <p>Request a visit to Forma. Payment and ticket issuance are separate.</p>
+      <form method="post" onSubmit={submit} onChange={request.clearMessage} aria-busy={request.pending}>
+        <input hidden tabIndex={-1} autoComplete="off" name={formTrapField} />
+        <label>Visit date<input type="date" min={minimumDate} name="date" required disabled={!request.ready || request.pending} /></label>
+        <label>Email<input type="email" name="email" autoComplete="email" maxLength={emailLimit} required disabled={!request.ready || request.pending} /></label>
         <div className="ticket-fields">
-          <label>Admission<select value={category} onChange={(event) => setCategory(event.target.value)}>{admissions.map((ticket) => <option key={ticket.name}>{ticket.name}</option>)}</select></label>
-          <label>Quantity<select value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}>{Array.from({ length: 8 }, (_, i) => i + 1).map((number) => <option key={number}>{number}</option>)}</select></label>
+          <label>Admission<select value={category} disabled={!request.ready || request.pending} onChange={(event) => setCategory(event.target.value)}>{admissions.map((ticket) => <option key={ticket.name}>{ticket.name}</option>)}</select></label>
+          <label>Quantity<select value={quantity} disabled={!request.ready || request.pending} onChange={(event) => setQuantity(Number(event.target.value))}>{Array.from({ length: 8 }, (_, i) => i + 1).map((number) => <option key={number}>{number}</option>)}</select></label>
         </div>
-        <button className="solid-link" type="submit">Preview admission · €{quantity * price} <Arrow /></button>
-        <output role="status">{summary}</output>
+        <button className="solid-link" type="submit" disabled={!request.ready || request.pending}>{request.pending ? 'Sending request…' : `Request tickets · €${quantity * price}`} <Arrow /></button>
       </form>
+      <output role="status">{request.message}</output>
     </div>
   )
 }
 
 function Footer({ onTop }: { onTop: () => void }) {
-  const [newsletterStatus, setNewsletterStatus] = useState('')
+  const newsletter = useMuseumForm()
+
+  async function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const details = new FormData(form)
+    const email = String(details.get('email')).trim().toLowerCase()
+    if (await newsletter.submit('forma_subscribe', { p_email: email }, details, 'You’re on the Museum Letters list.')) form.reset()
+  }
 
   return (
     <footer className="footer home-gutter">
@@ -167,10 +182,12 @@ function Footer({ onTop }: { onTop: () => void }) {
         <div><h2 className="eyebrow">Visit Forma</h2><p>{museum.address}<br />{museum.postcode}<br />{museum.hours}</p><Link to="/contact">Get in touch</Link></div>
         <nav aria-label="Explore Forma"><h2 className="eyebrow">Explore</h2>{navigation.map(({ path, label }) => <Link to={path} key={path}>{label}</Link>)}</nav>
         <div><h2 className="eyebrow">From the galleries</h2><a href="https://www.instagram.com/artinstitutechi/">Art Institute on Instagram <Arrow diagonal /></a><a href="https://www.youtube.com/@metmuseum">The Met on YouTube <Arrow diagonal /></a></div>
-        <form className="newsletter" onSubmit={(event) => { event.preventDefault(); event.currentTarget.reset(); setNewsletterStatus('Email validated. This demo does not send subscriptions.') }}>
+        <form className="newsletter" method="post" onSubmit={subscribe} onChange={newsletter.clearMessage} aria-busy={newsletter.pending}>
+          <input hidden tabIndex={-1} autoComplete="off" name={formTrapField} />
           <label className="eyebrow" htmlFor="footer-email">Museum letters</label>
-          <div className="newsletter-field"><input id="footer-email" type="email" name="email" autoComplete="email" placeholder="Email address" required onChange={() => setNewsletterStatus('')} /><button type="submit" aria-label="Preview newsletter signup"><Arrow /></button></div>
-          <p role="status">{newsletterStatus}</p>
+          <div className="newsletter-field"><input id="footer-email" type="email" name="email" autoComplete="email" maxLength={emailLimit} placeholder="Email address" required disabled={!newsletter.ready || newsletter.pending} /><button type="submit" aria-label="Subscribe to Museum Letters" disabled={!newsletter.ready || newsletter.pending}><Arrow /></button></div>
+          <p role="status">{newsletter.pending ? 'Subscribing…' : newsletter.message}</p>
+          <noscript>Enable JavaScript to subscribe to Museum Letters.</noscript>
         </form>
       </div>
       <div className="footer-mark" data-footer-mark><Wordmark /></div>

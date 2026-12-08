@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
+import { animateHeroScroll, enableHeroPointerMotion, playHeroEntrance } from './heroMotion'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -15,10 +16,20 @@ export function createMotion() {
   const tick = (time: number) => lenis.raf(time * 1000)
   lenis.on('scroll', ScrollTrigger.update)
   gsap.ticker.add(tick)
+  const page = document.documentElement
+  const initialHome = window.location.pathname === '/'
+  let heroEntered = initialHome && !page.hasAttribute('data-hero-entrance')
 
   return {
     lenis,
-    mount: (stage: HTMLDivElement) => mountMotion(stage, lenis),
+    mount(stage: HTMLDivElement) {
+      const hero = stage.querySelector<HTMLElement>('.hero')
+      const pending = page.hasAttribute('data-hero-entrance')
+      const enter = hero && !heroEntered && !window.location.hash && (!pending || window.scrollY < 16)
+      page.removeAttribute('data-hero-entrance')
+      if (hero) heroEntered = true
+      return mountMotion(stage, lenis, hero, Boolean(enter))
+    },
     destroy() {
       gsap.ticker.remove(tick)
       lenis.destroy()
@@ -26,35 +37,45 @@ export function createMotion() {
   }
 }
 
-function mountMotion(stage: HTMLDivElement, lenis: Lenis) {
+function mountMotion(stage: HTMLDivElement, lenis: Lenis, hero: HTMLElement | null, enter: boolean) {
   const media = gsap.matchMedia(stage)
+  const mounted = new AbortController()
+  const entrance = enter ? gsap.context(() => playHeroEntrance(stage, mounted.signal), stage) : undefined
   const header = stage.querySelector<HTMLElement>('.site-header')
   const headerHeight = () => header?.offsetHeight ?? 0
+  const intro = stage.querySelector<HTMLElement>('.home-intro')
+
+  if (hero) {
+    const portrait = hero.querySelector<HTMLImageElement>('.hero-portrait img')
+    void Promise.all([document.fonts.ready, portrait?.decode().catch(() => undefined)]).then(() => {
+      if (!mounted.signal.aborted) ScrollTrigger.refresh(true)
+    })
+  }
 
   media.add({
     small: '(max-width: 959px)',
     desktop: '(min-width: 960px)',
+    heroPin: '(min-width: 960px) and (min-height: 620px)',
+    heroPointer: '(min-width: 960px) and (hover: hover) and (pointer: fine)',
     collection: '(960px <= width <= 3080px) and (min-height: 620px) and (pointer: fine)',
   }, ({ conditions }) => {
     const listeners = new AbortController()
-    const hero = stage.querySelector('.hero')
-    if (hero && conditions?.desktop) {
-      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } })
-        .to('.hero-ink--top', { yPercent: -8 }, 0)
-        .to('.hero-portrait', { yPercent: 2 }, 0)
-        .to('.hero-ink--front', { yPercent: -16, xPercent: -1.5 }, 0)
-        .to('.hero-ticket-wrap', { yPercent: 15 }, 0)
+    const pinnedHero = hero && intro && conditions?.heroPin
+    if (pinnedHero) animateHeroScroll(hero, intro, headerHeight, listeners.signal)
+    if (hero && conditions?.heroPointer) enableHeroPointerMotion(hero, listeners.signal)
 
-      const room = stage.querySelector('.feature-room')!
-      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: room, start: 'top 75%', end: () => `top ${headerHeight()}px`, scrub: true } })
-        .from('.feature-copy h2 > span > span', { yPercent: 105, duration: 0.55, stagger: 0.16 }, 0)
-        .from('.feature-copy p, .feature-copy a, .feature-credit', { y: 18, duration: 0.38, stagger: 0.08 }, 0.3)
-
-      gsap.to('.feature-art img', {
-        scale: 1.32,
-        ease: 'none',
-        scrollTrigger: { trigger: room, start: () => `top ${headerHeight()}px`, end: '+=45%', pin: true, scrub: true, anticipatePin: 1 },
+    const room = stage.querySelector('.feature-room')
+    if (room) {
+      const detail = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger: room, start: 'top bottom', end: 'bottom 15%', scrub: true },
       })
+      detail.to('.feature-art img', { scale: conditions?.desktop ? 1.18 : 1.1, duration: 1 }, 0)
+      if (conditions?.desktop) {
+        detail
+          .from('.feature-copy h2 > span > span', { yPercent: 100, duration: .28, stagger: .06 }, .04)
+          .from('.feature-copy p, .feature-copy a, .feature-credit', { y: 18, duration: .24, stagger: .035 }, .13)
+      }
     }
 
     const collection = stage.querySelector<HTMLElement>('.home-collection')
@@ -72,6 +93,7 @@ function mountMotion(stage: HTMLDivElement, lenis: Lenis) {
       })
     }, { rootMargin: '0px 0px 12% 0px' })
     stage.querySelectorAll('[data-reveal], [data-image]').forEach((target) => {
+      if (pinnedHero && intro.contains(target)) return
       if (target.getBoundingClientRect().top > innerHeight) observer.observe(target)
     })
 
@@ -98,7 +120,11 @@ function mountMotion(stage: HTMLDivElement, lenis: Lenis) {
       reveals.revert()
     }
   })
-  return () => media.revert()
+  return () => {
+    mounted.abort()
+    entrance?.revert()
+    media.revert()
+  }
 }
 
 function connectCollection(section: HTMLElement, lenis: Lenis, headerHeight: () => number, signal: AbortSignal) {

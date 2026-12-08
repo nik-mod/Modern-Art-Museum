@@ -39,7 +39,9 @@ export function useMotion(scope: RefObject<HTMLDivElement | null>, pathname: str
       active?.destroy()
       active = null
     }
-    if (document.readyState === 'complete') schedule()
+    // The hero needs its timeline at hydration. Keep the delayed start on other routes.
+    if (window.location.pathname === '/') void start()
+    else if (document.readyState === 'complete') schedule()
     else window.addEventListener('load', schedule, { once: true, signal: listeners.signal })
     window.addEventListener('scroll', start, { once: true, passive: true, signal: listeners.signal })
     preference.addEventListener('change', changePreference, { signal: listeners.signal })
